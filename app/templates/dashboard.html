@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalm Pulse</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💚</text></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css?v={{ v }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script>
+    (function(){
+      var serverTheme = "{{ user_theme | default('light') }}";
+      var t = localStorage.getItem("theme") || serverTheme;
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+</head>
+<body>
+
+<!-- ── Top bar ────────────────────────────────────────────── -->
+<header class="topbar">
+  <div class="topbar-left">
+    <h1 class="topbar-brand"><svg class="topbar-pulse-icon" viewBox="0 0 32 32" fill="none"><path d="M3 16h6l2-7 4 14 3-10 2 6h10" stroke="url(#tpGrad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="tpGrad" x1="3" y1="16" x2="29" y2="16" gradientUnits="userSpaceOnUse"><stop stop-color="#6c5ce7"/><stop offset=".5" stop-color="#0ea5e9"/><stop offset="1" stop-color="#179299"/></linearGradient></defs></svg><span class="brand-kalm">Kalm</span><span class="brand-pulse">Pulse</span></h1>
+    <nav class="topbar-nav" id="mainNav">
+      <button id="homeBtn" class="nav-btn active">&#127968; Home</button>
+      <button id="srvDockerBtn" class="nav-btn">&#128202; Server &amp; Docker</button>
+      <button id="k8sViewBtn" class="nav-btn">&#9784; Kubernetes</button>
+      <button id="usersGroupsBtn" class="nav-btn" style="display:none">&#128101; Users &amp; Groups</button>
+      <button id="alertsBtn" class="nav-btn">&#128276; Alerts</button>
+    </nav>
+  </div>
+  <div class="topbar-right">
+    <select id="serverSelect" class="server-select" style="display:none"></select>
+    <div id="connWrap" class="conn-indicator">
+      <span id="connDot" class="status-dot wait"></span>
+      <span id="connLabel">Connecting&hellip;</span>
+    </div>
+    <div class="topbar-sep"></div>
+    <div class="alert-bell-wrap">
+      <button id="alertBellBtn" class="alert-bell" title="Notifications">&#128276;
+        <span id="alertBadge" class="alert-badge" style="display:none">0</span>
+      </button>
+      <div id="alertDropdown" class="alert-dropdown">
+        <div class="alert-dropdown-header">
+          <span>Active Alerts</span>
+          <button id="viewAllAlertsBtn" class="btn btn-ghost btn-sm">View All</button>
+        </div>
+        <div id="alertDropdownList" class="alert-dropdown-list">
+          <div class="alert-empty">No active alerts</div>
+        </div>
+      </div>
+    </div>
+    <div class="theme-switcher">
+      <button id="themeToggle" class="theme-trigger">&#127912; Theme</button>
+      <div id="themeDropdown" class="theme-dropdown">
+        <button class="theme-option" data-theme="dark"><span class="theme-swatch" style="background:#0f1117"></span> Dark</button>
+        <button class="theme-option" data-theme="light"><span class="theme-swatch" style="background:#f0f2f5"></span> Light</button>
+        <button class="theme-option" data-theme="nord"><span class="theme-swatch" style="background:#2e3440"></span> Nord</button>
+        <button class="theme-option" data-theme="dracula"><span class="theme-swatch" style="background:#282a36"></span> Dracula</button>
+        <button class="theme-option" data-theme="solarized"><span class="theme-swatch" style="background:#fdf6e3"></span> Solarized</button>
+      </div>
+    </div>
+    <button id="logoutBtn" class="btn btn-ghost btn-sm">Logout</button>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 0 — Home
+     ═══════════════════════════════════════════════════════════ -->
+<div id="homeView" class="view active">
+  <main class="container">
+    <div class="home-hero">
+      <div class="home-hero-text">
+        <h2>&#128075; Welcome back</h2>
+        <p>Quick access to your monitoring dashboards</p>
+      </div>
+      <div class="home-overview" id="homeQuickStats">
+        <div class="home-stat"><span class="home-stat-val" id="homeTotalServers">0</span><span class="home-stat-lbl">Servers</span></div>
+        <div class="home-stat"><span class="home-stat-val" id="homeConnected">0</span><span class="home-stat-lbl">Connected</span></div>
+        <div class="home-stat"><span class="home-stat-val" id="homeTotalContainers">0</span><span class="home-stat-lbl">Containers</span></div>
+        <div class="home-stat"><span class="home-stat-val" id="homeK8sClusters">0</span><span class="home-stat-lbl">K8s Clusters</span></div>
+      </div>
+    </div>
+
+    <div class="home-section">
+      <h3>&#11088; Starred Dashboards</h3>
+      <div id="starredDashboards" class="home-grid">
+        <div class="home-empty">No starred dashboards yet. Star a server from the Server &amp; Docker section to pin it here.</div>
+      </div>
+    </div>
+
+    <div class="home-section">
+      <h3>&#128337; Recent Dashboards</h3>
+      <div id="recentDashboards" class="home-grid">
+        <div class="home-empty">No recent activity.</div>
+      </div>
+    </div>
+
+    <div class="home-section">
+      <h3>&#128421; All Servers</h3>
+      <div id="allServersDashboards" class="home-grid">
+        <div class="home-empty">No servers configured.</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 1 — Server & Docker (sub-tabs: Dashboard / Manage)
+     ═══════════════════════════════════════════════════════════ -->
+<div id="setupView" class="view">
+  <div class="setup-wrap">
+    <div class="dash-sub-nav">
+      <button class="dash-sub-tab" onclick="switchSrvDockerTab('dashboard')">&#128202; Dashboard</button>
+      <button class="dash-sub-tab active" onclick="switchSrvDockerTab('manage')">&#9881; Manage Servers</button>
+    </div>
+    <div class="setup-title" style="margin-top:1rem">Server Management</div>
+    <div class="setup-sub">Add your Linux servers below. The dashboard connects via SSH to collect metrics.</div>
+
+    <div id="serverListWrap" class="server-list">
+      <div class="empty-state">
+        <span class="icon">&#128421;</span>
+        <p>No servers configured yet.<br>Add your first Linux server below to start monitoring.</p>
+      </div>
+    </div>
+
+    <!-- add / edit server form -->
+    <div class="form-card">
+      <h3 id="formTitle">&#10010; Add New Server</h3>
+      <form id="addServerForm" onsubmit="return false">
+        <input type="hidden" id="editOriginalName" value="" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Server Name</label>
+            <input id="srv-name" type="text" placeholder="e.g. Production Server" required />
+          </div>
+          <div class="form-group">
+            <label>Host / IP</label>
+            <input id="srv-host" type="text" placeholder="e.g. 192.168.1.100" required />
+          </div>
+          <div class="form-group">
+            <label>SSH Port</label>
+            <input id="srv-port" type="number" value="22" min="1" max="65535" />
+          </div>
+          <div class="form-group">
+            <label>Username</label>
+            <input id="srv-user" type="text" placeholder="e.g. root" required />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input id="srv-pass" type="password" placeholder="Leave empty if using key" />
+          </div>
+          <div class="form-group">
+            <label>SSH Key Path (inside container)</label>
+            <input id="srv-key" type="text" placeholder="e.g. /root/.ssh/id_rsa" />
+          </div>
+        </div>
+        <div id="formMsg" class="form-msg"></div>
+        <div class="form-actions">
+          <button id="cancelEditBtn" type="button" class="btn btn-ghost" style="display:none">Cancel</button>
+          <button id="testBtn" type="button" class="btn btn-ghost">Test Connection</button>
+          <button id="addBtn" type="button" class="btn btn-primary">Add Server</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 2 — Dashboard
+     ═══════════════════════════════════════════════════════════ -->
+<div id="dashView" class="view">
+  <main class="container">
+
+    <div class="dash-sub-nav">
+      <button class="dash-sub-tab active" onclick="switchSrvDockerTab('dashboard')">&#128202; Dashboard</button>
+      <button class="dash-sub-tab" onclick="switchSrvDockerTab('manage')">&#9881; Manage Servers</button>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         SECTION: Server Dashboard
+         ══════════════════════════════════════════════════════════ -->
+    <div class="dash-section" id="serverSection">
+      <div class="dash-section-header" onclick="toggleDashSection('serverSection')">
+        <div class="dash-section-title">
+          <span class="dash-section-icon">&#128421;</span>
+          <h2>Server Dashboard</h2>
+          <span class="dash-section-badge" id="serverSectionBadge"></span>
+        </div>
+        <button class="dash-section-toggle" type="button" aria-label="Toggle section">&#9660;</button>
+      </div>
+      <div class="dash-section-body">
+
+        <section class="sys-banner">
+          <div class="sys-item"><div class="label">Hostname</div><div class="value" id="sys-hostname">—</div></div>
+          <div class="sys-item"><div class="label">Distro</div><div class="value" id="sys-distro">—</div></div>
+          <div class="sys-item"><div class="label">Kernel</div><div class="value" id="sys-kernel">—</div></div>
+          <div class="sys-item"><div class="label">Uptime</div><div class="value" id="sys-uptime">—</div></div>
+          <div class="sys-item"><div class="label">Server Time</div><div class="value" id="sys-time">—</div></div>
+        </section>
+
+        <div class="grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>&#9889; CPU</h2>
+              <span id="cpuBadge" class="badge badge-green">—</span>
+            </div>
+            <div class="card-body" id="cpu-body">
+              <div class="gauge-row">
+                <div class="gauge-wrap">
+                  <canvas id="cpuGauge" width="120" height="120"></canvas>
+                  <div class="gauge-label" id="cpuPctLabel">—</div>
+                </div>
+                <div class="gauge-details" id="cpuDetails">
+                  <div class="placeholder">Waiting for data&hellip;</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>&#128204; Memory</h2>
+              <span id="memBadge" class="badge badge-green">—</span>
+            </div>
+            <div class="card-body" id="mem-body">
+              <div class="gauge-row">
+                <div class="gauge-wrap">
+                  <canvas id="memGauge" width="120" height="120"></canvas>
+                  <div class="gauge-label" id="memPctLabel">—</div>
+                </div>
+                <div class="gauge-details" id="memDetails">
+                  <div class="placeholder">Waiting for data&hellip;</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="grid-column:1/-1">
+            <div class="card-header"><h2>&#128450; Disk</h2></div>
+            <div class="card-body" id="disk-body">
+              <div class="placeholder">Waiting for data&hellip;</div>
+            </div>
+          </div>
+
+          <div class="card" style="grid-column:1/-1">
+            <div class="card-header"><h2>&#127760; Network</h2></div>
+            <div class="card-body" id="net-body">
+              <div class="placeholder">Waiting for data&hellip;</div>
+            </div>
+          </div>
+
+          <div class="card" style="grid-column:1/-1">
+            <div class="card-header">
+              <h2>&#9881; Top Processes</h2>
+              <span id="procCount" class="badge badge-blue">—</span>
+            </div>
+            <div class="card-body" id="proc-body" style="max-height:380px;overflow-y:auto">
+              <div class="placeholder">Waiting for data&hellip;</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         SECTION: Docker Dashboard
+         ══════════════════════════════════════════════════════════ -->
+    <div class="dash-section" id="dockerSection">
+      <div class="dash-section-header" onclick="toggleDashSection('dockerSection')">
+        <div class="dash-section-title">
+          <span class="dash-section-icon">&#128051;</span>
+          <h2>Docker Dashboard</h2>
+          <span class="dash-section-badge" id="dockerSectionBadge"></span>
+        </div>
+        <button class="dash-section-toggle" type="button" aria-label="Toggle section">&#9660;</button>
+      </div>
+      <div class="dash-section-body">
+        <div class="grid">
+          <div class="card" style="grid-column:1/-1">
+            <div class="card-header">
+              <h2>&#128051; Docker Containers</h2>
+              <span id="dockerCount" class="badge badge-blue">&mdash;</span>
+            </div>
+            <div class="card-body" id="docker-body" style="padding:0;overflow-x:auto">
+              <div class="placeholder">Waiting for data&hellip;</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         SECTION: Kubernetes Dashboard (SSH-based)
+         ══════════════════════════════════════════════════════════ -->
+    <div class="dash-section" id="k8sSshSection" style="display:none">
+      <div class="dash-section-header" onclick="toggleDashSection('k8sSshSection')">
+        <div class="dash-section-title">
+          <span class="dash-section-icon">&#9784;</span>
+          <h2>Kubernetes Dashboard</h2>
+          <span class="dash-section-badge" id="k8sSectionBadge"></span>
+        </div>
+        <button class="dash-section-toggle" type="button" aria-label="Toggle section">&#9660;</button>
+      </div>
+      <div class="dash-section-body">
+        <div class="grid">
+          <div id="k8sSection" class="card" style="grid-column:1/-1">
+            <div class="card-header">
+              <h2>&#9784; Kubernetes</h2>
+              <div style="display:flex;align-items:center;gap:.5rem">
+                <span id="k8sNodeCount" class="badge badge-blue">—</span>
+                <span id="k8sPodCount" class="badge badge-green">—</span>
+              </div>
+            </div>
+            <div class="card-body" id="k8s-body" style="padding:0">
+
+          <!-- K8s sub-tabs -->
+          <div class="k8s-tabs">
+            <button class="k8s-tab active" data-tab="k8s-overview">Overview</button>
+            <button class="k8s-tab" data-tab="k8s-nodes">Nodes</button>
+            <button class="k8s-tab" data-tab="k8s-pods">Pods</button>
+            <button class="k8s-tab" data-tab="k8s-deployments">Deployments</button>
+            <button class="k8s-tab" data-tab="k8s-services">Services</button>
+            <button class="k8s-tab" data-tab="k8s-events">Events</button>
+          </div>
+
+          <!-- Overview -->
+          <div class="k8s-panel active" id="k8s-overview">
+            <div class="k8s-overview-grid">
+              <div class="k8s-stat-card">
+                <div class="k8s-stat-icon">&#128421;</div>
+                <div class="k8s-stat-value" id="k8sOverNodes">0</div>
+                <div class="k8s-stat-label">Nodes</div>
+              </div>
+              <div class="k8s-stat-card">
+                <div class="k8s-stat-icon">&#128230;</div>
+                <div class="k8s-stat-value" id="k8sOverPods">0</div>
+                <div class="k8s-stat-label">Pods</div>
+              </div>
+              <div class="k8s-stat-card">
+                <div class="k8s-stat-icon">&#128640;</div>
+                <div class="k8s-stat-value" id="k8sOverDeploys">0</div>
+                <div class="k8s-stat-label">Deployments</div>
+              </div>
+              <div class="k8s-stat-card">
+                <div class="k8s-stat-icon">&#127760;</div>
+                <div class="k8s-stat-value" id="k8sOverSvcs">0</div>
+                <div class="k8s-stat-label">Services</div>
+              </div>
+              <div class="k8s-stat-card">
+                <div class="k8s-stat-icon">&#128193;</div>
+                <div class="k8s-stat-value" id="k8sOverNs">0</div>
+                <div class="k8s-stat-label">Namespaces</div>
+              </div>
+            </div>
+            <div id="k8sPodStatusSummary" class="k8s-pod-status-bar" style="margin-top:1rem"></div>
+          </div>
+
+          <!-- Nodes -->
+          <div class="k8s-panel" id="k8s-nodes">
+            <div id="k8sNodesContent" style="overflow-x:auto">
+              <div class="placeholder">No node data</div>
+            </div>
+          </div>
+
+          <!-- Pods -->
+          <div class="k8s-panel" id="k8s-pods">
+            <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.75rem;flex-wrap:wrap">
+              <select id="k8sNsFilter" class="k8s-ns-filter">
+                <option value="">All Namespaces</option>
+              </select>
+              <select id="k8sStatusFilter" class="k8s-ns-filter">
+                <option value="">All Statuses</option>
+                <option value="Running">Running</option>
+                <option value="Pending">Pending</option>
+                <option value="Failed">Failed</option>
+                <option value="CrashLoopBackOff">CrashLoopBackOff</option>
+                <option value="Completed">Completed</option>
+              </select>
+              <input id="k8sPodSearch" type="text" placeholder="Search pods..." class="k8s-search-input" />
+            </div>
+            <div id="k8sPodsContent" style="overflow-x:auto;max-height:500px;overflow-y:auto">
+              <div class="placeholder">No pod data</div>
+            </div>
+          </div>
+
+          <!-- Deployments -->
+          <div class="k8s-panel" id="k8s-deployments">
+            <div id="k8sDeploymentsContent" style="overflow-x:auto;max-height:500px;overflow-y:auto">
+              <div class="placeholder">No deployment data</div>
+            </div>
+          </div>
+
+          <!-- Services -->
+          <div class="k8s-panel" id="k8s-services">
+            <div id="k8sServicesContent" style="overflow-x:auto;max-height:500px;overflow-y:auto">
+              <div class="placeholder">No service data</div>
+            </div>
+          </div>
+
+          <!-- Events -->
+          <div class="k8s-panel" id="k8s-events">
+            <div id="k8sEventsContent" style="max-height:500px;overflow-y:auto">
+              <div class="placeholder">No events</div>
+            </div>
+          </div>
+        </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 3 — Users & Groups Management (admin only)
+     ═══════════════════════════════════════════════════════════ -->
+<div id="usersView" class="view">
+  <div class="setup-wrap">
+    <div class="dash-sub-nav">
+      <button class="dash-sub-tab active" onclick="switchUsersGroupsTab('users')">&#128100; Users</button>
+      <button class="dash-sub-tab" onclick="switchUsersGroupsTab('groups')">&#128193; Groups</button>
+    </div>
+    <div id="usersPanel">
+    <div class="setup-title" style="margin-top:1rem">User Management</div>
+    <div class="setup-sub">Create and manage dashboard users. Read-only users can view stats but cannot modify servers or users.</div>
+
+    <div id="userListWrap" class="server-list"></div>
+
+    <div class="form-card">
+      <h3 id="userFormTitle">&#10010; Add New User</h3>
+      <form id="addUserForm" onsubmit="return false">
+        <input type="hidden" id="editUserOriginal" value="" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Username</label>
+            <input id="u-name" type="text" placeholder="e.g. johndoe" required />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input id="u-pass" type="password" placeholder="Enter password" required />
+          </div>
+          <div class="form-group">
+            <label>Role</label>
+            <select id="u-role">
+              <option value="readonly">Read Only</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="serverAccessGroup" class="form-group" style="margin-top:.75rem">
+          <label>Server Access</label>
+          <div class="server-access-hint" style="font-size:.78rem;color:var(--muted);margin-bottom:.5rem">
+            Choose individual servers, or assign groups. Admins always have access to all.
+          </div>
+          <label class="checkbox-label" style="margin-bottom:.4rem;font-weight:600">
+            <input type="checkbox" id="u-srv-all" checked /> All Servers
+          </label>
+          <div id="u-srv-list" class="server-check-list"></div>
+        </div>
+
+        <div id="groupAccessGroup" class="form-group" style="margin-top:.75rem">
+          <label>Group Access</label>
+          <div style="font-size:.78rem;color:var(--muted);margin-bottom:.5rem">
+            Assign groups to grant access to all servers within those groups.
+          </div>
+          <div id="u-grp-list" class="server-check-list"></div>
+        </div>
+
+        <div id="userFormMsg" class="form-msg"></div>
+        <div class="form-actions">
+          <button id="cancelUserEditBtn" type="button" class="btn btn-ghost" style="display:none">Cancel</button>
+          <button id="saveUserBtn" type="button" class="btn btn-primary">Add User</button>
+        </div>
+      </form>
+    </div>
+    </div><!-- /usersPanel -->
+
+    <div id="groupsPanel" style="display:none">
+    <div class="setup-title" style="margin-top:1rem">Group Management</div>
+    <div class="setup-sub">Organize servers into groups (projects / environments). Assign groups to users for quick access control.</div>
+
+    <div id="groupListWrap" class="server-list"></div>
+
+    <div class="form-card">
+      <h3 id="groupFormTitle">&#10010; Add New Group</h3>
+      <form id="addGroupForm" onsubmit="return false">
+        <input type="hidden" id="editGroupOriginal" value="" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Group Name</label>
+            <input id="g-name" type="text" placeholder="e.g. Production" required />
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <input id="g-desc" type="text" placeholder="e.g. Production environment servers" />
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:.75rem">
+          <label>Servers in Group</label>
+          <div style="font-size:.78rem;color:var(--muted);margin-bottom:.5rem">
+            Select which servers belong to this group.
+          </div>
+          <div id="g-srv-list" class="server-check-list"></div>
+        </div>
+
+        <div id="groupFormMsg" class="form-msg"></div>
+        <div class="form-actions">
+          <button id="cancelGroupEditBtn" type="button" class="btn btn-ghost" style="display:none">Cancel</button>
+          <button id="saveGroupBtn" type="button" class="btn btn-primary">Add Group</button>
+        </div>
+      </form>
+    </div>
+    </div><!-- /groupsPanel -->
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 5 — Alerts (all users can view, admin can manage rules)
+     ═══════════════════════════════════════════════════════════ -->
+<div id="alertsView" class="view">
+  <div class="setup-wrap" style="max-width:1100px">
+    <div class="setup-title">&#128276; Alerts &amp; Monitoring</div>
+    <div class="setup-sub">Configure threshold-based alerts for CPU, Memory, Disk and more. Optionally send notifications via webhooks (Slack, Discord, etc.).</div>
+
+    <div class="alerts-section">
+      <h3>&#128308; Active Alerts <span id="activeAlertCount" class="badge badge-red" style="font-size:.7rem"></span></h3>
+      <div id="activeAlertsList">
+        <div class="alert-empty">No active alerts &mdash; all clear!</div>
+      </div>
+    </div>
+
+    <div id="alertRulesSection" class="alerts-section">
+      <h3>&#128203; Alert Rules</h3>
+      <div id="alertRulesList">
+        <div class="alert-empty">No alert rules configured yet.</div>
+      </div>
+
+      <div class="form-card" style="margin-top:1rem">
+        <h3 id="alertRuleFormTitle">&#10010; Add Alert Rule</h3>
+        <form id="addAlertRuleForm" onsubmit="return false">
+          <input type="hidden" id="editAlertRuleId" value="" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Rule Name</label>
+              <input id="ar-name" type="text" placeholder="e.g. High CPU Alert" required />
+            </div>
+            <div class="form-group">
+              <label>Server</label>
+              <select id="ar-server"><option value="*">All Servers</option></select>
+            </div>
+            <div class="form-group">
+              <label>Metric</label>
+              <select id="ar-metric">
+                <option value="cpu_usage">CPU Usage (%)</option>
+                <option value="memory_usage">Memory Usage (%)</option>
+                <option value="disk_usage">Disk Usage &mdash; max (%)</option>
+                <option value="swap_usage">Swap Usage (%)</option>
+                <option value="load_1">Load Average (1m)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Condition</label>
+              <select id="ar-condition">
+                <option value="gt">Greater than (&gt;)</option>
+                <option value="gte">Greater or equal (&ge;)</option>
+                <option value="lt">Less than (&lt;)</option>
+                <option value="lte">Less or equal (&le;)</option>
+                <option value="eq">Equal to (=)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Threshold</label>
+              <input id="ar-threshold" type="number" step="0.1" placeholder="e.g. 90" required />
+            </div>
+            <div class="form-group">
+              <label>Severity</label>
+              <select id="ar-severity">
+                <option value="warning">Warning</option>
+                <option value="critical">Critical</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Cooldown (minutes)</label>
+              <input id="ar-cooldown" type="number" value="15" min="1" />
+            </div>
+            <div class="form-group">
+              <label>Webhook URL (optional)</label>
+              <input id="ar-webhook" type="url" placeholder="https://hooks.slack.com/services/..." />
+            </div>
+            <div class="form-group" style="grid-column:1/-1">
+              <label>Email Recipients (optional, comma-separated)</label>
+              <input id="ar-email" type="text" placeholder="e.g. admin@example.com, ops@example.com" />
+            </div>
+          </div>
+          <div id="alertRuleFormMsg" class="form-msg"></div>
+          <div class="form-actions">
+            <button id="cancelAlertRuleBtn" type="button" class="btn btn-ghost" style="display:none">Cancel</button>
+            <button id="saveAlertRuleBtn" type="button" class="btn btn-primary">Add Rule</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="emailConfigSection" class="alerts-section" style="margin-top:2rem">
+      <h3>&#9993; Email Notification Settings</h3>
+      <div class="setup-sub" style="text-align:left;margin-bottom:1rem;max-width:none">
+        Configure SMTP to receive alert emails. Add recipients per rule above.
+      </div>
+      <div class="form-card">
+        <form id="emailConfigForm" onsubmit="return false">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>SMTP Host</label>
+              <input id="em-host" type="text" placeholder="e.g. smtp.gmail.com" />
+            </div>
+            <div class="form-group">
+              <label>SMTP Port</label>
+              <input id="em-port" type="number" value="587" min="1" max="65535" />
+            </div>
+            <div class="form-group">
+              <label>SMTP Username</label>
+              <input id="em-user" type="text" placeholder="e.g. alerts@yourcompany.com" />
+            </div>
+            <div class="form-group">
+              <label>SMTP Password</label>
+              <input id="em-pass" type="password" placeholder="App password or SMTP password" />
+            </div>
+            <div class="form-group">
+              <label>From Address</label>
+              <input id="em-from" type="email" placeholder="e.g. alerts@yourcompany.com" />
+            </div>
+            <div class="form-group">
+              <label>Security</label>
+              <select id="em-security">
+                <option value="tls">STARTTLS (port 587)</option>
+                <option value="ssl">SSL/TLS (port 465)</option>
+                <option value="none">None (port 25)</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:1rem;display:flex;align-items:center;gap:1rem">
+            <label class="checkbox-label">
+              <input type="checkbox" id="em-enabled" /> Enable email notifications
+            </label>
+          </div>
+          <div id="emailConfigMsg" class="form-msg"></div>
+          <div class="form-actions">
+            <button id="testEmailBtn" type="button" class="btn btn-ghost">Send Test Email</button>
+            <button id="saveEmailBtn" type="button" class="btn btn-primary">Save Email Settings</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="alerts-section" style="margin-top:2rem">
+      <h3>&#128220; Alert History</h3>
+      <div id="alertHistoryList">
+        <div class="alert-empty">No alert history yet.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW 6 — Kubernetes Clusters (direct API)
+     ═══════════════════════════════════════════════════════════ -->
+<div id="k8sView" class="view">
+  <div class="setup-wrap" style="max-width:1200px">
+    <div class="setup-title">&#9784; Kubernetes Clusters</div>
+    <div class="setup-sub">Connect directly to your cluster — AKS, EKS, GKE, or on-prem. No SSH required.</div>
+
+    <!-- Cluster list -->
+    <div id="k8sClusterListWrap" class="server-list">
+      <div class="empty-state">
+        <span class="icon">&#9784;</span>
+        <p>No Kubernetes clusters configured yet.<br>Add your first cluster below.</p>
+      </div>
+    </div>
+
+    <!-- K8s dashboard (shown when a cluster is selected) -->
+    <div id="k8sDashWrap" style="display:none;margin-bottom:2rem">
+      <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1rem;flex-wrap:wrap">
+        <h3 style="font-size:1.1rem;font-weight:700">&#128202; Cluster Dashboard</h3>
+        <select id="k8sClusterSelect" class="server-select"></select>
+      </div>
+      <div id="k8sDashBody">
+        <!-- K8s sub-tabs -->
+        <div class="k8s-tabs">
+          <button class="k8s-tab-api active" data-tab="k8sapi-overview">Overview</button>
+          <button class="k8s-tab-api" data-tab="k8sapi-nodes">Nodes</button>
+          <button class="k8s-tab-api" data-tab="k8sapi-pods">Pods</button>
+          <button class="k8s-tab-api" data-tab="k8sapi-deployments">Deployments</button>
+          <button class="k8s-tab-api" data-tab="k8sapi-services">Services</button>
+          <button class="k8s-tab-api" data-tab="k8sapi-events">Events</button>
+        </div>
+
+        <div class="k8s-panel active" id="k8sapi-overview">
+          <div class="k8s-overview-grid">
+            <div class="k8s-stat-card"><div class="k8s-stat-icon">&#128421;</div><div class="k8s-stat-value" id="k8saOverNodes">0</div><div class="k8s-stat-label">Nodes</div></div>
+            <div class="k8s-stat-card"><div class="k8s-stat-icon">&#128230;</div><div class="k8s-stat-value" id="k8saOverPods">0</div><div class="k8s-stat-label">Pods</div></div>
+            <div class="k8s-stat-card"><div class="k8s-stat-icon">&#128640;</div><div class="k8s-stat-value" id="k8saOverDeploys">0</div><div class="k8s-stat-label">Deployments</div></div>
+            <div class="k8s-stat-card"><div class="k8s-stat-icon">&#127760;</div><div class="k8s-stat-value" id="k8saOverSvcs">0</div><div class="k8s-stat-label">Services</div></div>
+            <div class="k8s-stat-card"><div class="k8s-stat-icon">&#128193;</div><div class="k8s-stat-value" id="k8saOverNs">0</div><div class="k8s-stat-label">Namespaces</div></div>
+          </div>
+          <div id="k8saPodStatusSummary" class="k8s-pod-status-bar" style="margin-top:1rem"></div>
+        </div>
+        <div class="k8s-panel" id="k8sapi-nodes"><div id="k8saNodesContent" style="overflow-x:auto"><div class="placeholder">Select a cluster</div></div></div>
+        <div class="k8s-panel" id="k8sapi-pods">
+          <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.75rem;flex-wrap:wrap">
+            <select id="k8saNsFilter" class="k8s-ns-filter"><option value="">All Namespaces</option></select>
+            <select id="k8saStatusFilter" class="k8s-ns-filter">
+              <option value="">All Statuses</option>
+              <option value="Running">Running</option><option value="Pending">Pending</option>
+              <option value="Failed">Failed</option><option value="CrashLoopBackOff">CrashLoopBackOff</option>
+              <option value="Completed">Completed</option>
+            </select>
+            <input id="k8saPodSearch" type="text" placeholder="Search pods..." class="k8s-search-input" />
+          </div>
+          <div id="k8saPodsContent" style="overflow-x:auto;max-height:500px;overflow-y:auto"><div class="placeholder">Select a cluster</div></div>
+        </div>
+        <div class="k8s-panel" id="k8sapi-deployments"><div id="k8saDeploymentsContent" style="overflow-x:auto;max-height:500px;overflow-y:auto"><div class="placeholder">Select a cluster</div></div></div>
+        <div class="k8s-panel" id="k8sapi-services"><div id="k8saServicesContent" style="overflow-x:auto;max-height:500px;overflow-y:auto"><div class="placeholder">Select a cluster</div></div></div>
+        <div class="k8s-panel" id="k8sapi-events"><div id="k8saEventsContent" style="max-height:500px;overflow-y:auto"><div class="placeholder">Select a cluster</div></div></div>
+      </div>
+    </div>
+
+    <!-- Add / Edit cluster form (admin only) -->
+    <div id="k8sFormWrap" class="form-card">
+      <h3 id="k8sFormTitle">&#10010; Add Kubernetes Cluster</h3>
+      <form id="addK8sForm" onsubmit="return false">
+        <input type="hidden" id="editK8sOriginal" value="" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Cluster Name</label>
+            <input id="k8s-name" type="text" placeholder="e.g. my-aks-production" required />
+          </div>
+          <div class="form-group">
+            <label>Provider</label>
+            <select id="k8s-provider">
+              <option value="aks">AKS (Azure)</option>
+              <option value="eks">EKS (AWS)</option>
+              <option value="gke">GKE (Google)</option>
+              <option value="on-prem">On-Prem</option>
+            </select>
+          </div>
+          <div class="form-group" style="grid-column:1/-1">
+            <label style="display:flex;align-items:center;gap:.5rem">
+              Connection Method
+              <button type="button" class="k8s-help-toggle" onclick="toggleK8sHelp()" title="How to get credentials">&#x2753; Help</button>
+            </label>
+            <select id="k8s-conntype">
+              <option value="kubeconfig">Kubeconfig (paste YAML)</option>
+              <option value="token">Bearer Token + API Server</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Help / Instructions panel -->
+        <div id="k8sHelpPanel" class="k8s-help-panel">
+          <div class="k8s-help-close"><button type="button" class="btn btn-ghost btn-sm" onclick="toggleK8sHelp()">&#10005; Close</button></div>
+
+          <div class="k8s-help-section" id="k8sHelpAks">
+            <div class="k8s-help-title"><span style="color:#0078d4">&#9679;</span> AKS (Azure Kubernetes Service)</div>
+            <div class="k8s-help-method">
+              <strong>Kubeconfig method:</strong>
+              <pre class="k8s-help-code"># Install Azure CLI, then:
+az login
+az aks get-credentials \
+  --resource-group &lt;your-resource-group&gt; \
+  --name &lt;your-cluster-name&gt; \
+  --file -</pre>
+              <div class="k8s-help-note">Copy the entire YAML output and paste it into the Kubeconfig field.</div>
+            </div>
+            <div class="k8s-help-method">
+              <strong>Token method:</strong>
+              <pre class="k8s-help-code"># Get the API server URL:
+az aks show -g &lt;rg&gt; -n &lt;cluster&gt; --query fqdn -o tsv
+
+# Create a service account &amp; get token:
+kubectl create serviceaccount monitor-sa -n kube-system
+kubectl create clusterrolebinding monitor-sa-binding \
+  --clusterrole=view \
+  --serviceaccount=kube-system:monitor-sa
+kubectl create token monitor-sa -n kube-system --duration=8760h</pre>
+            </div>
+          </div>
+
+          <div class="k8s-help-section" id="k8sHelpEks">
+            <div class="k8s-help-title"><span style="color:#ff9900">&#9679;</span> EKS (Amazon Elastic Kubernetes Service)</div>
+            <div class="k8s-help-method">
+              <strong>Kubeconfig method:</strong>
+              <pre class="k8s-help-code"># Install AWS CLI, then:
+aws eks update-kubeconfig \
+  --region &lt;your-region&gt; \
+  --name &lt;your-cluster-name&gt; \
+  --kubeconfig /dev/stdout</pre>
+              <div class="k8s-help-note">Copy the YAML output. Note: EKS kubeconfigs use <code>aws eks get-token</code> for auth &mdash; ensure AWS CLI is NOT required by using a long-lived token instead (see Token method).</div>
+            </div>
+            <div class="k8s-help-method">
+              <strong>Token method (recommended for EKS):</strong>
+              <pre class="k8s-help-code"># Get the API server endpoint:
+aws eks describe-cluster --name &lt;cluster&gt; \
+  --query "cluster.endpoint" --output text
+
+# Get the CA certificate:
+aws eks describe-cluster --name &lt;cluster&gt; \
+  --query "cluster.certificateAuthority.data" \
+  --output text | base64 -d
+
+# Create a service account token:
+kubectl create serviceaccount monitor-sa -n kube-system
+kubectl create clusterrolebinding monitor-sa-binding \
+  --clusterrole=view \
+  --serviceaccount=kube-system:monitor-sa
+kubectl create token monitor-sa -n kube-system --duration=8760h</pre>
+            </div>
+          </div>
+
+          <div class="k8s-help-section" id="k8sHelpGke">
+            <div class="k8s-help-title"><span style="color:#4285f4">&#9679;</span> GKE (Google Kubernetes Engine)</div>
+            <div class="k8s-help-method">
+              <strong>Kubeconfig method:</strong>
+              <pre class="k8s-help-code"># Install gcloud CLI, then:
+gcloud container clusters get-credentials &lt;cluster-name&gt; \
+  --region &lt;region&gt; \
+  --project &lt;project-id&gt;
+
+# Export it:
+kubectl config view --minify --flatten</pre>
+              <div class="k8s-help-note">Copy the YAML output. GKE kubeconfigs use <code>gke-gcloud-auth-plugin</code> &mdash; for long-lived access, use the Token method below.</div>
+            </div>
+            <div class="k8s-help-method">
+              <strong>Token method (recommended for GKE):</strong>
+              <pre class="k8s-help-code"># Get the API server from GCP console or:
+gcloud container clusters describe &lt;cluster&gt; \
+  --region &lt;region&gt; \
+  --format="value(endpoint)"
+# Prefix with https://
+
+# Create a service account token:
+kubectl create serviceaccount monitor-sa -n kube-system
+kubectl create clusterrolebinding monitor-sa-binding \
+  --clusterrole=view \
+  --serviceaccount=kube-system:monitor-sa
+kubectl create token monitor-sa -n kube-system --duration=8760h</pre>
+            </div>
+          </div>
+
+          <div class="k8s-help-section" id="k8sHelpOnprem">
+            <div class="k8s-help-title"><span style="color:#00cec9">&#9679;</span> On-Prem / Self-Hosted Kubernetes</div>
+            <div class="k8s-help-method">
+              <strong>Kubeconfig method:</strong>
+              <pre class="k8s-help-code"># Your kubeconfig is usually at:
+cat ~/.kube/config
+
+# Or export a specific context:
+kubectl config view --minify --flatten \
+  --context=&lt;your-context&gt;</pre>
+              <div class="k8s-help-note">Copy the entire YAML and paste it. Make sure the API server URL is reachable from where this dashboard runs.</div>
+            </div>
+            <div class="k8s-help-method">
+              <strong>Token method:</strong>
+              <pre class="k8s-help-code"># Find your API server:
+kubectl cluster-info
+
+# Create a service account &amp; get token:
+kubectl create serviceaccount monitor-sa -n kube-system
+kubectl create clusterrolebinding monitor-sa-binding \
+  --clusterrole=view \
+  --serviceaccount=kube-system:monitor-sa
+kubectl create token monitor-sa -n kube-system --duration=8760h
+
+# Get CA cert (for TLS):
+kubectl config view --minify --flatten \
+  -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' \
+  | base64 -d</pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kubeconfig section -->
+        <div id="k8sKubeconfigSection" style="margin-top:1rem">
+          <div class="form-group">
+            <label>Kubeconfig YAML</label>
+            <textarea id="k8s-kubeconfig" rows="8" placeholder="Paste your kubeconfig YAML content here..." style="font-family:'JetBrains Mono',monospace;font-size:.78rem"></textarea>
+          </div>
+          <div class="form-group" style="margin-top:.5rem">
+            <label>Context (optional, leave empty for default)</label>
+            <input id="k8s-context" type="text" placeholder="e.g. my-aks-cluster-admin" />
+          </div>
+        </div>
+
+        <!-- Token section -->
+        <div id="k8sTokenSection" style="margin-top:1rem;display:none">
+          <div class="form-grid">
+            <div class="form-group" style="grid-column:1/-1">
+              <label>API Server URL</label>
+              <input id="k8s-apiserver" type="text" placeholder="e.g. https://my-cluster.eastus.azmk8s.io:443" />
+            </div>
+            <div class="form-group" style="grid-column:1/-1">
+              <label>Bearer Token</label>
+              <textarea id="k8s-token" rows="3" placeholder="Paste your service account token..." style="font-family:'JetBrains Mono',monospace;font-size:.78rem"></textarea>
+            </div>
+            <div class="form-group" style="grid-column:1/-1">
+              <label>CA Certificate (optional)</label>
+              <textarea id="k8s-cacert" rows="4" placeholder="Paste CA certificate PEM if needed..." style="font-family:'JetBrains Mono',monospace;font-size:.78rem"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:.75rem">
+          <label class="checkbox-label">
+            <input type="checkbox" id="k8s-skiptls" /> Skip TLS verification (insecure)
+          </label>
+        </div>
+
+        <div id="k8sFormMsg" class="form-msg"></div>
+        <div class="form-actions">
+          <button id="cancelK8sEditBtn" type="button" class="btn btn-ghost" style="display:none">Cancel</button>
+          <button id="testK8sBtn" type="button" class="btn btn-ghost">Test Connection</button>
+          <button id="addK8sBtn" type="button" class="btn btn-primary">Add Cluster</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     Log Viewer Modal
+     ═══════════════════════════════════════════════════════════ -->
+<div id="logOverlay" class="log-overlay" data-log-theme="dark">
+  <div class="log-modal">
+    <div class="log-modal-header">
+      <h3>&#128220; Container Logs <span id="logContainerName" class="container-tag"></span></h3>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+        <button id="logThemeToggle" type="button" class="btn btn-ghost btn-sm" title="Log viewer appearance">Theme: Dark</button>
+        <button id="logSettingsBtn" class="btn btn-ghost btn-sm" title="Log display settings">&#9881; Settings</button>
+        <button id="logDownloadBtn" class="btn btn-ghost btn-sm" title="Download logs">&#11015; Download</button>
+        <button id="logAutoScrollBtn" class="btn btn-ghost btn-sm" title="Toggle auto-scroll">Auto-scroll: ON</button>
+        <button id="logCloseBtn" class="btn btn-danger btn-sm">Close</button>
+      </div>
+    </div>
+    <div class="log-toolbar">
+      <input id="logSearchInput" type="text" class="log-search-input" placeholder="Search / filter logs (regex supported)..." />
+      <span id="logMatchCount" class="log-match-count"></span>
+      <button id="logFilterBtn" class="btn btn-ghost btn-sm">Filter: OFF</button>
+      <button id="logTimeFilterToggle" class="btn btn-ghost btn-sm" title="Date &amp; time filter">&#128339; Time Filter</button>
+    </div>
+    <div id="logTimeFilter" class="log-time-filter">
+      <div class="log-time-field">
+        <label for="logTimeFrom">From</label>
+        <input type="datetime-local" id="logTimeFrom" step="1" />
+      </div>
+      <div class="log-time-field">
+        <label for="logTimeTo">To</label>
+        <input type="datetime-local" id="logTimeTo" step="1" />
+      </div>
+      <button id="logTimeApplyBtn" class="btn btn-accent btn-sm">Apply</button>
+      <button id="logTimeClearBtn" class="btn btn-ghost btn-sm">Clear</button>
+      <span id="logTimeMatchCount" class="log-match-count"></span>
+    </div>
+    <div id="logSettings" class="log-settings">
+      <label class="log-setting-item">
+        <input type="checkbox" id="logOptWrap" checked />
+        <span>Soft wrap lines</span>
+      </label>
+      <label class="log-setting-item">
+        <input type="checkbox" id="logOptTimestamps" />
+        <span>Show timestamps</span>
+      </label>
+      <div class="log-setting-item">
+        <span>Log level</span>
+        <select id="logLevelFilter">
+          <option value="all" selected>ALL</option>
+          <option value="error">ERROR</option>
+          <option value="warn">WARNING</option>
+          <option value="info">INFO</option>
+          <option value="debug">DEBUG</option>
+        </select>
+      </div>
+      <label class="log-setting-item">
+        <input type="checkbox" id="logOptCompact" />
+        <span>Compact mode</span>
+      </label>
+      <div class="log-setting-item">
+        <span>Font size</span>
+        <select id="logOptFontSize">
+          <option value="small">Small</option>
+          <option value="medium" selected>Medium</option>
+          <option value="large">Large</option>
+        </select>
+      </div>
+    </div>
+    <div id="logTerminal" class="log-terminal"></div>
+    <div id="logStatus" class="log-status">
+      <span class="spinner-sm"></span> Connecting&hellip;
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+<script src="/static/js/dashboard.js?v={{ v }}"></script>
+</body>
+</html>

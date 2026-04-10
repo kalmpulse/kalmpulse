@@ -1,0 +1,15 @@
+services:
+  kalm-pulse:
+    build: .
+    container_name: kalm-pulse
+    ports:
+      - "8080:8080"
+    volumes:
+      - monitor-data:/app/data
+      - ./config.yaml:/app/config.yaml:ro
+      # Uncomment to use SSH keys from your host:
+      # - ~/.ssh/id_rsa:/root/.ssh/id_rsa:ro
+    restart: unless-stopped
+
+volumes:
+  monitor-data:

@@ -1,0 +1,20 @@
+# ── Kalm Pulse Configuration ──
+#
+# Servers defined here are auto-imported on startup if they don't
+# already exist in the UI-managed store (servers.json).
+# This file is READ-ONLY — edits made via the web UI are saved
+# separately and take priority.
+
+servers:
+  # - name: "Production Server"
+  #   host: "192.168.1.100"
+  #   port: 22
+  #   username: "admin"
+  #   password: "your-password"
+  #   key_file: "/root/.ssh/id_rsa"   # optional, takes priority over password
+
+  # - name: "Staging Server"
+  #   host: "192.168.1.101"
+  #   port: 22
+  #   username: "deploy"
+  #   key_file: "/root/.ssh/id_rsa"
