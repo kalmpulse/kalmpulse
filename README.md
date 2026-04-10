@@ -20,6 +20,12 @@
 
 ---
 
+## Author
+
+**Karthikeyan.M** — [karthilaavmilen@gmail.com](mailto:karthilaavmilen@gmail.com)
+
+---
+
 ## Overview
 
 Kalm Pulse is a lightweight, self-hosted monitoring dashboard that gives you real-time visibility into your infrastructure — servers, Docker/Podman containers, and Kubernetes clusters — all from a single pane of glass. No agents to install on remote hosts; everything works over SSH and the Kubernetes API.
